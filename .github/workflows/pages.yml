@@ -1,0 +1,43 @@
+name: Deploy site
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.dep.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Copy media from the old site (once)
+        run: |
+          mkdir -p assets
+          for f in e3c336ce6bc9.jpg 26dc8be1dea3.mp4 logo-clear.png 077dde40f293.jpg d6600759beae.mp4 95a4b57b52b3.jpg 95d5f76674b1.mp4 0d0551b1a427.jpg 58dba9c0603c.mp4 1407937800f8.jpg a4136b8b6eac.mp4 083cdb7804bf.jpg 768af9ab23c1.mp4 66dfc4719c16.jpg 04d6113937e0.mp4 4fb50df794fc.jpg 0f02df76365d.mp4 3d8fc9f0ce0b.jpg 645b418c904f.mp4 74febd4d41f0.pdf 660b55c67640.pdf reserve-story.jpg founder.mp4 reserve-certificate.jpeg signature.mp3; do
+            [ -s "assets/$f" ] || curl -fsSL --retry 3 -o "assets/$f" "https://shamaymeat.netlify.app/assets/$f" || echo "missing $f"
+          done
+          ls -la assets
+          if [ -n "$(git status --porcelain assets)" ]; then
+            git config user.name "github-actions"
+            git config user.email "github-actions@users.noreply.github.com"
+            git add assets && git commit -m "Add site media" && git push
+          fi
+      - name: Build
+        run: |
+          mkdir -p _site
+          cp -r index.html assets _site/
+          touch _site/.nojekyll
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: dep
+        uses: actions/deploy-pages@v4
